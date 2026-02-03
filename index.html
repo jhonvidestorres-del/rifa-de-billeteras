@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Rifa de billeteras Vélez y Tannino</title>
+
+    <style>
+      body {
+          font-family: Arial, sans-serif;
+          padding: 20px;
+          background-color: #f2f2f2;
+      }
+
+      h1 {
+          text-align: center;
+      }
+
+      p {
+          text-align: center;
+      }
+
+      #numeros {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          margin-top: 20px;
+      }
+
+      button {
+          padding: 12px;
+          font-size: 16px;
+          margin: 3px;
+          border: none;
+          border-radius: 5px;
+          cursor: pointer;
+      }
+
+      .disponible {
+          background-color: #4CAF50; /* verde */
+          color: white;
+      }
+
+      .ocupado {
+          background-color: #f44336; /* rojo */
+          color: white;
+          cursor: not-allowed;
+      }
+
+      .form-flotante input {
+          width: 100%;
+          padding: 8px;
+          margin-bottom: 10px;
+          border-radius: 5px;
+          border: 1px solid #ccc;
+      }
+
+      .form-flotante button {
+          padding: 10px 20px;
+          margin-right: 10px;
+          border-radius: 5px;
+          border: none;
+          cursor: pointer;
+      }
+
+      .form-flotante button#cancelar {
+          background-color: #f44336;
+          color: white;
+      }
+
+      .form-flotante button#guardar {
+          background-color: #4CAF50;
+          color: white;
+      }
+    </style>
+</head>
+<body>
+
+    <h1>🎟️ Rifa de billeteras Vélez y Tannino</h1>
+    <p><em>“Participa con tu número y gana estilo: una billetera Vélez para él y una Tannino para ella.”</em></p>
+    <p>Elige tu número disponible y asegura tu oportunidad de llevarte elegancia en cuero. ¡Dos premios, una sola rifa!</p>
+
+    <div id="numeros"></div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+      import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-analytics.js";
+      import { getFirestore, collection, doc, setDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyCtbfBFGEEypGAIsKrfcGpSiz6GlZJIJEk",
+        authDomain: "rifa-de-billeteras-m-y-f.firebaseapp.com",
+        projectId: "rifa-de-billeteras-m-y-f",
+        storageBucket: "rifa-de-billeteras-m-y-f.firebasestorage.app",
+        messagingSenderId: "561970178153",
+        appId: "1:561970178153:web:d4650c69afbfce9f5edaf8",
+        measurementId: "G-XLJ2721BH4"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const analytics = getAnalytics(app);
+      const db = getFirestore(app);
+
+      async function iniciarRifa() {
+          const contenedor = document.getElementById("numeros");
+          contenedor.innerHTML = "";
+
+          const ocupados = new Set();
+          const snapshotInicial = await getDocs(collection(db, "rifa"));
+          snapshotInicial.forEach(d => ocupados.add(d.id));
+
+          function bloquearBoton(numero) {
+              const botones = contenedor.querySelectorAll("button");
+              botones.forEach(btn => {
+                  if (btn.textContent === numero) {
+                      btn.classList.remove("disponible");
+                      btn.classList.add("ocupado");
+                      btn.disabled = true;
+                  }
+              });
+          }
+
+          let numerosSeleccionados = [];
+
+          // Crear botones 00-99
+          for (let i = 0; i <= 99; i++) {
+              const boton = document.createElement("button");
+              const numero = i.toString().padStart(2, "0");
+              boton.textContent = numero;
+
+              if (ocupados.has(numero)) {
+                  boton.classList.add("ocupado");
+                  boton.disabled = true;
+              } else {
+                  boton.classList.add("disponible");
+              }
+
+              boton.addEventListener("click", () => {
+                  if (boton.disabled) return;
+                  if (numerosSeleccionados.includes(numero)) return;
+
+                  numerosSeleccionados.push(numero);
+                  boton.style.backgroundColor = "#FFD700";
+
+                  mostrarFormularioSeleccion();
+              });
+
+              contenedor.appendChild(boton);
+          }
+
+          function mostrarFormularioSeleccion() {
+              if (document.querySelector(".form-flotante")) return;
+
+              const overlay = document.createElement("div");
+              overlay.style.position = "fixed";
+              overlay.style.top = 0;
+              overlay.style.left = 0;
+              overlay.style.width = "100%";
+              overlay.style.height = "100%";
+              overlay.style.backgroundColor = "rgba(0,0,0,0.5)";
+              overlay.style.zIndex = 900;
+              document.body.appendChild(overlay);
+
+              const form = document.createElement("div");
+              form.classList.add("form-flotante");
+              form.style.position = "fixed";
+              form.style.top = "50%";
+              form.style.left = "50%";
+              form.style.transform = "translate(-50%, -50%)";
+              form.style.backgroundColor = "#fff";
+              form.style.padding = "20px";
+              form.style.borderRadius = "10px";
+              form.style.boxShadow = "0 0 15px rgba(0,0,0,0.3)";
+              form.style.zIndex = 1000;
+              form.innerHTML = `
+                  <p>Números seleccionados: ${numerosSeleccionados.join(", ")}</p>
+                  <p>¿Deseas seleccionar otro número?</p>
+                  <button id="si">Sí</button>
+                  <button id="no">No</button>
+              `;
+              document.body.appendChild(form);
+
+              form.querySelector("#si").addEventListener("click", () => {
+                  overlay.remove();
+                  form.remove();
+              });
+
+              form.querySelector("#no").addEventListener("click", () => {
+                  overlay.remove();
+                  form.remove();
+                  mostrarFormularioDatos();
+              });
+          }
+
+          function mostrarFormularioDatos() {
+              const overlay = document.createElement("div");
+              overlay.style.position = "fixed";
+              overlay.style.top = 0;
+              overlay.style.left = 0;
+              overlay.style.width = "100%";
+              overlay.style.height = "100%";
+              overlay.style.backgroundColor = "rgba(0,0,0,0.5)";
+              overlay.style.zIndex = 900;
+              document.body.appendChild(overlay);
+
+              const form = document.createElement("div");
+              form.classList.add("form-flotante");
+              form.style.position = "fixed";
+              form.style.top = "50%";
+              form.style.left = "50%";
+              form.style.transform = "translate(-50%, -50%)";
+              form.style.backgroundColor = "#fff";
+              form.style.padding = "20px";
+              form.style.borderRadius = "10px";
+              form.style.boxShadow = "0 0 15px rgba(0,0,0,0.3)";
+              form.style.zIndex = 1000;
+              form.innerHTML = `
+                  <p>Confirma tu selección: ${numerosSeleccionados.join(", ")}</p>
+                  <input type="text" id="nombre" placeholder="Tu nombre" /><br><br>
+                  <input type="text" id="telefono" placeholder="Teléfono (10 dígitos, empieza con 3)" /><br><br>
+                  <button id="guardar">Guardar</button>
+                  <button id="cancelar">Cancelar</button>
+              `;
+              document.body.appendChild(form);
+
+              form.querySelector("#guardar").addEventListener("click", async () => {
+                  const nombre = form.querySelector("#nombre").value.trim();
+                  const telefono = form.querySelector("#telefono").value.trim();
+                  const telefonoRegex = /^3\d{9}$/;
+
+                  if (!nombre || !telefonoRegex.test(telefono)) {
+                      alert("Por favor ingresa nombre y un teléfono válido.");
+                      return;
+                  }
+
+                  for (let num of numerosSeleccionados) {
+                      await setDoc(doc(db, "rifa", num), { ocupado: true, nombre, telefono });
+                      bloquearBoton(num);
+                  }
+
+                  alert(`¡Números reservados por ${nombre}!`);
+                  numerosSeleccionados = [];
+                  overlay.remove();
+                  form.remove();
+              });
+
+              form.querySelector("#cancelar").addEventListener("click", () => {
+                  numerosSeleccionados.forEach(num => {
+                      const b = Array.from(contenedor.querySelectorAll("button")).find(btn => btn.textContent === num);
+                      if (b) b.style.backgroundColor = "";
+                  });
+                  numerosSeleccionados = [];
+                  overlay.remove();
+                  form.remove();
+              });
+          }
+
+          // Tiempo real
+          onSnapshot(collection(db, "rifa"), snapshot => {
+              snapshot.docChanges().forEach(change => {
+                  if (change.type === "added") {
+                      bloquearBoton(change.doc.id);
+                  }
+              });
+          });
+
+          console.log("🔥 Rifa lista y en tiempo real");
+      }
+
+      iniciarRifa();
+    </script>
+</body>
+</html>
